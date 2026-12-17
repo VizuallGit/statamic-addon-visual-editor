@@ -99,13 +99,15 @@ export async function openLivePreview(page, sections, { navigate = true } = {}) 
   // navigate: false opens it again on the page as it stands (the wear test: one tab, many rounds).
   if (navigate) await page.goto(ENTRY);
   const button = page.getByRole('button', { name: 'Live Preview', exact: true });
-  await expect(button).toBeVisible();
   // A trial licence shows Statamic's "Licensing Alert" over the whole CP; Snooze is what a person clicks.
+  // While it is up the CP behind it has no roles, so the button is only there once the alert is gone.
   const licence = page.getByRole('dialog', { name: 'Licensing Alert' });
+  await expect(button.or(licence).first()).toBeVisible();
   if (await licence.count()) {
     await licence.getByRole('button', { name: 'Snooze' }).click();
     await expect(licence).toHaveCount(0);
   }
+  await expect(button).toBeVisible();
   await button.click();
   // The overlay is parked off-screen while the CP boots inside it; [data-open] means on screen.
   await expect(page.locator(OVERLAY)).toBeVisible({ timeout: 60_000 });

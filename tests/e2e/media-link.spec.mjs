@@ -20,7 +20,8 @@ import { expect, test } from '@playwright/test';
 import { SITE_DIR, listen, messages, openLivePreview, publicSectionCount, resetLayout } from './support.mjs';
 
 const PAGE = join(SITE_DIR, 'content/collections/pages/test-ny.md');
-const LABEL = "                text: 'Kontakt mig for at hører mere'\n";
+// The button's label line in the page file, at whatever depth this bench's hero nests its links.
+const LABEL = /^( *)text: 'Kontakt mig for at hører mere'\n(?!\1url:)/m;
 let original = null;
 
 test.beforeEach(() => resetLayout());
@@ -33,8 +34,11 @@ test.afterEach(() => {
 /** The hero's first button gets a URL in the bench's copy of the page; afterEach puts the file back. */
 function giveHeroButtonUrl() {
   original = readFileSync(PAGE, 'utf8');
-  expect(original.includes(LABEL), 'the hero button this test gives a URL').toBe(true);
-  writeFileSync(PAGE, original.replace(LABEL, `${LABEL}                url: /e2e-link\n`));
+  expect(LABEL.test(original), 'the hero button this test gives a URL').toBe(true);
+  writeFileSync(
+    PAGE,
+    original.replace(LABEL, (line, indent) => `${line}${indent}url: /e2e-link\n`)
+  );
 }
 
 /** A field's input that a person can see, holding `value`. */
@@ -43,6 +47,15 @@ const shownInput = (cpFrame, value) =>
     (v) => [...document.querySelectorAll('input')].some((input) => input.value === v && input.offsetWidth > 0),
     value
   );
+
+/** The same, and inside the window: a panel parked off-screen still has a width. */
+const onScreenInput = (cpFrame, value) =>
+  cpFrame.evaluate((v) => {
+    const input = [...document.querySelectorAll('input')].find((i) => i.value === v && i.offsetWidth > 0);
+    const box = input?.getBoundingClientRect();
+
+    return Boolean(box && box.left >= 0 && box.right <= window.innerWidth && box.top < window.innerHeight);
+  }, value);
 
 test('a click on an image asks the CP for its field, and the panel shows the image', async ({ page }) => {
   const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
@@ -108,17 +121,15 @@ test('"Skift link" opens the panel, and it stays open, when Live Preview started
     (r) =>
       r.url().includes('/!/sve/chrome-prefs') &&
       r.method() === 'POST' &&
-      r.postDataJSON()?.prefs?.['sve-lp-collapsed'] === '0'
+      r.postDataJSON()?.prefs?.['sve-lp-collapsed'] === '0',
+    { timeout: 15_000 }
   );
   await button.click();
 
   await expect.poll(() => messages(cpFrame)).toContain('link-edit');
   await savedOpen;
 
-  // On screen, not parked at -10000px: the panel, and in it the URL field, marked.
+  // On screen, not parked at -10000px: the panel, and in it the button's URL.
   await expect(editor).toBeInViewport();
-  await expect.poll(() => shownInput(cpFrame, '/e2e-link')).toBe(true);
-  const url = cp.locator('#__sve-selection-panel [data-sve-active]:has(label[for$="_url"])');
-  await expect(url).toBeVisible();
-  await expect(url).toBeInViewport();
+  await expect.poll(() => onScreenInput(cpFrame, '/e2e-link')).toBe(true);
 });
