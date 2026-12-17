@@ -9,7 +9,11 @@
  * v1.1.553; Fable's tab H report, section 8). Since 17 December 2026 also
  * from a Live Preview that was opened with the left panel closed: the door
  * opens the panel and it stays open (the layout loop used to close it again
- * at once, so the door looked dead; found on mobildyrlaegen-thy).
+ * at once, so the door looked dead; found on mobildyrlaegen-thy), and the
+ * Link tool of a text in edit: it finds the real Bard editor in the selection
+ * panel and opens its link stack (it had looked in the form behind the panel
+ * too, and the panel's field ids carry the publish container's name on a
+ * current Statamic).
  *
  * The link test gives the hero's first button a URL in the bench's copy of
  * the page, so it only runs with SVE_SITE_DIR set, and puts the file back.
@@ -132,4 +136,25 @@ test('"Skift link" opens the panel, and it stays open, when Live Preview started
   // On screen, not parked at -10000px: the panel, and in it the button's URL.
   await expect(editor).toBeInViewport();
   await expect.poll(() => onScreenInput(cpFrame, '/e2e-link')).toBe(true);
+});
+
+test("the Link tool on a text in edit opens Bard's own link stack for the text marked", async ({ page }) => {
+  const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  await listen(cpFrame);
+  const text = preview.locator('[data-sid-fieldtype="bard"][data-sid-inline-edit]').first();
+
+  // The first double-click opens the text for editing, the second marks a word in it.
+  await text.dblclick();
+  const link = preview.locator('#__sve-edit-toolbar button[title="Link"]');
+  await expect(link).toBeVisible();
+  await text.dblclick();
+  await link.click();
+
+  await expect.poll(() => messages(cpFrame)).toContain('bard-command');
+  // Statamic's stack with the URL of the link, on screen. Closed again with Escape, nothing saved.
+  const url = cp.locator('.stack-content input[placeholder*="http" i]');
+  await expect(url).toBeVisible();
+  await expect(url).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(url).toBeHidden();
 });
