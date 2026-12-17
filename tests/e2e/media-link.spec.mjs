@@ -6,7 +6,10 @@
  * a URL. Since v1.1.823 they also check where the doors lead: the image click
  * opens Statamic's asset browser, and "Skift link" marks the URL field in the
  * selection panel (both had looked in the form behind the panel since
- * v1.1.553; Fable's tab H report, section 8).
+ * v1.1.553; Fable's tab H report, section 8). Since 17 December 2026 also
+ * from a Live Preview that was opened with the left panel closed: the door
+ * opens the panel and it stays open (the layout loop used to close it again
+ * at once, so the door looked dead; found on mobildyrlaegen-thy).
  *
  * The link test gives the hero's first button a URL in the bench's copy of
  * the page, so it only runs with SVE_SITE_DIR set, and puts the file back.
@@ -17,7 +20,8 @@ import { expect, test } from '@playwright/test';
 import { SITE_DIR, listen, messages, openLivePreview, publicSectionCount, resetLayout } from './support.mjs';
 
 const PAGE = join(SITE_DIR, 'content/collections/pages/test-ny.md');
-const LABEL = "                text: 'Kontakt mig for at hører mere'\n";
+// The button's label line in the page file, at whatever depth this bench's hero nests its links.
+const LABEL = /^( *)text: 'Kontakt mig for at hører mere'\n(?!\1url:)/m;
 let original = null;
 
 test.beforeEach(() => resetLayout());
@@ -27,12 +31,31 @@ test.afterEach(() => {
   resetLayout();
 });
 
+/** The hero's first button gets a URL in the bench's copy of the page; afterEach puts the file back. */
+function giveHeroButtonUrl() {
+  original = readFileSync(PAGE, 'utf8');
+  expect(LABEL.test(original), 'the hero button this test gives a URL').toBe(true);
+  writeFileSync(
+    PAGE,
+    original.replace(LABEL, (line, indent) => `${line}${indent}url: /e2e-link\n`)
+  );
+}
+
 /** A field's input that a person can see, holding `value`. */
 const shownInput = (cpFrame, value) =>
   cpFrame.evaluate(
     (v) => [...document.querySelectorAll('input')].some((input) => input.value === v && input.offsetWidth > 0),
     value
   );
+
+/** The same, and inside the window: a panel parked off-screen still has a width. */
+const onScreenInput = (cpFrame, value) =>
+  cpFrame.evaluate((v) => {
+    const input = [...document.querySelectorAll('input')].find((i) => i.value === v && i.offsetWidth > 0);
+    const box = input?.getBoundingClientRect();
+
+    return Boolean(box && box.left >= 0 && box.right <= window.innerWidth && box.top < window.innerHeight);
+  }, value);
 
 test('a click on an image asks the CP for its field, and the panel shows the image', async ({ page }) => {
   const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
@@ -56,9 +79,7 @@ test('a button whose row has a URL offers "Skift link" while its text is edited,
   page,
 }) => {
   test.skip(!process.env.SVE_SITE_DIR, 'writes the page: run it on the bench (SVE_SITE_DIR)');
-  original = readFileSync(PAGE, 'utf8');
-  expect(original.includes(LABEL), 'the hero button this test gives a URL').toBe(true);
-  writeFileSync(PAGE, original.replace(LABEL, `${LABEL}                url: /e2e-link\n`));
+  giveHeroButtonUrl();
 
   const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
   await listen(cpFrame);
@@ -74,4 +95,41 @@ test('a button whose row has a URL offers "Skift link" while its text is edited,
   await expect.poll(() => shownInput(cpFrame, '/e2e-link')).toBe(true);
   // The URL field is the one marked in the panel.
   await expect(cp.locator('#__sve-selection-panel [data-sve-active]:has(label[for$="_url"])')).toBeVisible();
+});
+
+test('"Skift link" opens the panel, and it stays open, when Live Preview started with the panel closed', async ({
+  page,
+}) => {
+  test.skip(!process.env.SVE_SITE_DIR, 'writes the page and the layout: run it on the bench (SVE_SITE_DIR)');
+  giveHeroButtonUrl();
+  // The user left the panel closed: this Live Preview opens without it.
+  resetLayout({ 'sve-lp-panel-mode': 'hide', 'sve-lp-collapsed': '1' });
+
+  const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  await listen(cpFrame);
+  const editor = cp.locator('.live-preview-editor');
+  await expect(editor).not.toBeInViewport();
+
+  const label = preview.locator('[data-sid-field="text"][data-sid-inline-edit]', { hasText: 'Kontakt mig' }).first();
+  await label.dblclick();
+  const button = preview.locator('#__sve-edit-toolbar button[title="Skift link"]');
+  await expect(button).toBeVisible();
+
+  // What the editor saves after the door: the panel open. Before the fix the
+  // layout loop closed it in the same breath, '1' was saved, and this never comes.
+  const savedOpen = page.waitForRequest(
+    (r) =>
+      r.url().includes('/!/sve/chrome-prefs') &&
+      r.method() === 'POST' &&
+      r.postDataJSON()?.prefs?.['sve-lp-collapsed'] === '0',
+    { timeout: 15_000 }
+  );
+  await button.click();
+
+  await expect.poll(() => messages(cpFrame)).toContain('link-edit');
+  await savedOpen;
+
+  // On screen, not parked at -10000px: the panel, and in it the button's URL.
+  await expect(editor).toBeInViewport();
+  await expect.poll(() => onScreenInput(cpFrame, '/e2e-link')).toBe(true);
 });

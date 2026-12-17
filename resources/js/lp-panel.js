@@ -489,6 +489,18 @@ export function autoOpenPanel(win) {
   return sveState.lpCollapsed === false;
 }
 
+/**
+ * A door in the preview (Skift link, an icon, «open in panel») asked for the
+ * panel. That is the user's own wish, like the toolbar icon: without clearing
+ * `lpEnterSidebarClosed` the layout loop in lp-width.js closes the panel again
+ * a moment later when Live Preview was opened with it closed — the door then
+ * looks dead (the toolbar just disappears).
+ */
+export function openLpPanelFromDoor(win) {
+  sveState.lpEnterSidebarClosed = false;
+  setLpCollapsed(win, false);
+}
+
 export function setLpCollapsed(win, collapsed) {
   sveState.lpCollapsed = collapsed;
   chromeSet(win, LP_COLLAPSED_KEY, collapsed ? '1' : '0');
