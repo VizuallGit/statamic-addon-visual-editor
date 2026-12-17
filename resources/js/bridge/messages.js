@@ -13,6 +13,18 @@ import { mediaPlaceholderCss } from '../lib/media-placeholder.js';
 export const REPLACED_OUTLINE_OFFSET_PX = 5;
 
 /**
+ * An element's single element child — unless that is the ghost text of an
+ * empty field (`data-sve-placeholder`, syncSidPlaceholders). The ghost is not
+ * part of the field: an edit that landed on it wrote into nothing, and typing
+ * in a new, empty row did not reach the form.
+ */
+export function onlyChild(el) {
+  const kid = el.children.length === 1 ? el.children[0] : null;
+
+  return kid?.hasAttribute('data-sve-placeholder') ? null : kid;
+}
+
+/**
  * Whitespace-normalizes text for comparison across the preview DOM and the CP
  * form values: nbsp → space, collapse runs, trim. Duplicated in cp.js because
  * the two files run in separate bundles (preview iframe vs. CP window).

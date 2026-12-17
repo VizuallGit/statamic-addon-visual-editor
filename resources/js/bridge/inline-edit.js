@@ -4,7 +4,7 @@
  */
 import { bridgeState } from '../bridge/state.js';
 import { EDITING_ATTR, EDIT_REQUEST_TIMEOUT, SID_ATTR, SID_FIELD_ATTR, featureOn, t } from '../bridge.js';
-import { normText } from './messages.js';
+import { normText, onlyChild } from './messages.js';
 import { finishEditing } from './editing.js';
 import { applyOutlineTone } from './drag.js';
 import { MSG, SOURCE } from '../lib/protocol.js';
@@ -93,8 +93,8 @@ export function findTextAfterSetUid(uid, afterSetUid, doc) {
 export function editableFromWrapper(wrapper) {
   let el = wrapper;
 
-  while (el.children.length === 1 && normText(el.children[0].textContent) === normText(el.textContent)) {
-    el = el.children[0];
+  for (let kid = onlyChild(el); kid && normText(kid.textContent) === normText(el.textContent); kid = onlyChild(el)) {
+    el = kid;
   }
 
   return el;

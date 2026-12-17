@@ -38,6 +38,7 @@ import {
   BARD_CMD_TITLE,
   clickBardToolbarButton,
   domRangeForOffsets,
+  rangeAroundCaret,
   repositionBardPopup,
   revealBardLinkStack,
 } from './inline-edit/bard.js';
@@ -541,8 +542,12 @@ export function handleBardCommand(data, doc, win) {
 
     const block = ce.children[index];
 
-    if (block && data.to > data.from) {
-      const range = domRangeForOffsets(block, data.from, data.to);
+    // A caret with nothing marked stands for the link it is in, or its word
+    // (rangeAroundCaret). Left unplaced, ProseMirror kept whatever was marked
+    // the last time, and the tool acted on that.
+    if (block && data.to >= data.from) {
+      const marked = domRangeForOffsets(block, data.from, data.to);
+      const range = marked?.collapsed ? rangeAroundCaret(marked) : marked;
 
       if (range) {
         ce.focus();
