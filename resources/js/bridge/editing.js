@@ -385,6 +385,13 @@ export function startEditing(win, data) {
   // with one field jumped while a block with none glided.
   el.focus({ preventScroll: true });
   placeCaretFromPoint(win, clickX, clickY);
+
+  // An empty field has no text under the click, and often no size: the caret
+  // from the point then stands outside the field, and the keys go nowhere.
+  if (!el.contains(win.getSelection()?.anchorNode)) {
+    win.getSelection()?.collapse(el, 0);
+  }
+
   createEditToolbar(win, session);
 }
 
