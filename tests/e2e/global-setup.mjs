@@ -31,6 +31,11 @@ export default async function globalSetup() {
   await page.keyboard.press('Enter');
   await posted;
   await page.waitForLoadState('networkidle');
+  // The CP leaves the login form by itself (Inertia, after the 409). A goto sent
+  // before it has left races that navigation: it aborts, or lands on the form
+  // again. A login that failed stays on the form, and is told below.
+  await page.waitForURL((url) => !url.pathname.includes('/auth/login'), { timeout: 15_000 }).catch(() => {});
+  await page.waitForLoadState('networkidle');
   await page.goto(`${SITE_URL}/cp/dashboard`, { waitUntil: 'networkidle' });
 
   if (/\/auth\/login/.test(page.url())) {
