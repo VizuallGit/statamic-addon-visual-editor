@@ -45,6 +45,25 @@ function giveHeroButtonUrl() {
   );
 }
 
+// The first text node of a running text in the page file: its first word becomes a link.
+const FIRST_TEXT = /^( *)-\n\1 {2}type: text\n\1 {2}text: '?(\p{L}+)( [^\n]*)\n/mu;
+
+/** A running text of the page gets a link on its first word; afterEach puts the file back. */
+function giveTextALink() {
+  original = readFileSync(PAGE, 'utf8');
+  const richtext = original.indexOf('type: richtext');
+  expect(richtext > 0 && FIRST_TEXT.test(original.slice(richtext)), 'a running text to put a link in').toBe(true);
+  const linked = original.slice(richtext).replace(FIRST_TEXT, (all, i, word, rest) => {
+    const quote = all.includes("text: '") ? "'" : '';
+
+    return (
+      `${i}-\n${i}  type: text\n${i}  marks:\n${i}    -\n${i}      type: link\n${i}      attrs:\n${i}        href: /e2e-bard\n` +
+      `${i}  text: ${word}\n${i}-\n${i}  type: text\n${i}  text: ${quote}${rest}\n`
+    );
+  });
+  writeFileSync(PAGE, original.slice(0, richtext) + linked);
+}
+
 /** A field's input that a person can see, holding `value`. */
 const shownInput = (cpFrame, value) =>
   cpFrame.evaluate(
@@ -186,4 +205,33 @@ test("the Link tool on a text in edit opens Bard's own link stack for the text m
   await expect(url).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(url).toBeHidden();
+});
+
+test('the Link tool with only a caret in a link opens that link, and the editor keeps its top bar', async ({
+  page,
+}) => {
+  test.skip(!process.env.SVE_SITE_DIR, 'writes the page: run it on the bench (SVE_SITE_DIR)');
+  giveTextALink();
+
+  const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  await listen(cpFrame);
+  const link = preview.locator('[data-sid-fieldtype="bard"][data-sid-inline-edit] a[href="/e2e-bard"]').first();
+
+  // The double-click opens the text for editing; the click leaves a caret in the link, nothing marked.
+  await link.dblclick();
+  const tool = preview.locator('#__sve-edit-toolbar button[title="Link"]');
+  await expect(tool).toBeVisible();
+  await link.click();
+  await tool.click();
+
+  // Bard's stack, for the link the caret stood in. (With nothing marked no stack
+  // opened; the search for it then took Live Preview's own portal for a popup
+  // and moved it, and the CP's header lay over the editor's top bar.)
+  await expect.poll(() => messages(cpFrame)).toContain('bard-command');
+  const url = cp.locator('.stack-content input[placeholder*="http" i]');
+  await expect(url).toHaveValue('/e2e-bard');
+  await page.keyboard.press('Escape');
+  await expect(url).toBeHidden();
+  const onTop = () => cpFrame.evaluate(() => !!document.elementFromPoint(300, 15)?.closest('.live-preview-header'));
+  await expect.poll(onTop).toBe(true);
 });

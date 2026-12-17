@@ -102,6 +102,36 @@ function findBardToolbarButton(bardEl, titleRe, doc) {
   return null;
 }
 
+/**
+ * What a tool acts on when nothing is marked, only a caret stands in the text:
+ * the whole link the caret is in (Bard then opens that link), else the word
+ * around it. Bard's link stack does not open for an empty selection.
+ */
+export function rangeAroundCaret(range) {
+  const node = range.startContainer;
+  const out = range.cloneRange();
+  const link = (node.nodeType === 1 ? node : node.parentElement)?.closest('a');
+
+  if (link) {
+    out.selectNodeContents(link);
+
+    return out;
+  }
+
+  if (node.nodeType !== 3) {
+    return out;
+  }
+
+  const text = node.nodeValue;
+  const before = text.slice(0, range.startOffset).match(/[\p{L}\p{N}_-]*$/u)[0].length;
+  const after = text.slice(range.startOffset).match(/^[\p{L}\p{N}_-]*/u)[0].length;
+
+  out.setStart(node, range.startOffset - before);
+  out.setEnd(node, range.startOffset + after);
+
+  return out;
+}
+
 const LINK_STACK_RE = /apply link|anvend link|update link|opdater link|indsæt link|https:\/\//i;
 
 /**
@@ -182,7 +212,12 @@ export function revealBardLinkStack(doc, win) {
   let tries = 0;
 
   const run = () => {
-    const stack = findBardPopupEl('link', doc);
+    // Only Statamic's own Link stack is raised. When none opens, the search
+    // comes back with the hidden URL input of Bard's link bar in the panel:
+    // its portal is Live Preview's, and moving that put the CP's header over
+    // the editor's.
+    const found = findBardPopupEl('link', doc);
+    const stack = found?.classList.contains('stack-content') ? found : null;
 
     if (!stack) {
       if (++tries < 25) {
