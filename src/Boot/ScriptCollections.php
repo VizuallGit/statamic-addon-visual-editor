@@ -11,6 +11,7 @@ use Statamic\Facades\Nav;
 use Statamic\Facades\Site;
 use Statamic\Facades\User;
 use Statamic\Statamic;
+use Statamic\Structures\Page;
 
 /**
  * What the Control Panel's script is told about collections and global sets:
@@ -112,7 +113,11 @@ final class ScriptCollections
         }
 
         $site = Site::selected()?->handle() ?? Site::default()->handle();
+        // findByUri gives a structure Page for a structured collection; the
+        // policy needs the entry itself (a Page has no blueprint, so
+        // EntryPolicy::hasAnotherAuthor fails for every non-super user).
         $entry = Entry::findByUri('/', $site);
+        $entry = $entry instanceof Page ? $entry->entry() : $entry;
 
         if (! $entry || ! $user->can('edit', $entry) || $entry->livePreviewUrl() === null) {
             return null;

@@ -7,6 +7,7 @@ use MarioHamann\StatamicVisualEditor\CollectionTemplateEntry;
 use MarioHamann\StatamicVisualEditor\Features;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Facades\Role;
 use Statamic\Facades\Site;
 use Statamic\Facades\User;
 
@@ -149,6 +150,33 @@ class ScriptCollectionsTest extends TestCase
         $this->assertSame($home->id(), $preview['id']);
         $this->assertSame('Front page', $preview['title']);
         $this->assertSame($home->editUrl().'?live-preview=1', $preview['url']);
+    }
+
+    public function test_the_home_preview_works_for_an_editor_who_is_not_super(): void
+    {
+        $pages = $this->collection('sve_sc_pages', '{parent_uri}/{slug}');
+        $pages->structureContents(['root' => true])->save();
+
+        $home = Entry::make()->collection($pages)->slug('home')->data(['title' => 'Front page']);
+        $home->save();
+        $pages->structure()->in(Site::default()->handle())->tree([['entry' => $home->id()]])->save();
+
+        $role = Role::make('sve_sc_editor')->title('Editor')
+            ->addPermission(['access cp', 'view sve_sc_pages entries', 'edit sve_sc_pages entries']);
+        $role->save();
+
+        $user = User::make()->email('script-collections@example.com')->assignRole($role);
+        $user->save();
+        $this->actingAs($user);
+
+        try {
+            $preview = ScriptCollections::homePreview();
+        } finally {
+            $role->delete();
+        }
+
+        $this->assertNotNull($preview);
+        $this->assertSame($home->id(), $preview['id']);
     }
 
     public function test_there_is_no_home_preview_when_the_toggle_is_off(): void
