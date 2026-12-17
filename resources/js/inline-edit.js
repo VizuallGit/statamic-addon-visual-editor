@@ -20,7 +20,7 @@ import {
 } from './cp.js';
 import { dataGet, deepestFieldPath, findPathByUid, unwrapRef } from './lib/values.js';
 import { activeContainers } from './lib/publish-containers.js';
-import { setLpCollapsed } from './lp-panel.js';
+import { openLpPanelFromDoor } from './lp-panel.js';
 import { selectFromPreview } from './selection-panel.js';
 import { rowLocation, sortableItemForUid } from './section-library.js';
 import { flushPendingSectionRefresh } from './global-section.js';
@@ -606,7 +606,7 @@ export function handleOpenPanelField(data, doc, win) {
 
   const { field, scope } = editSession;
 
-  setLpCollapsed(win, false);
+  openLpPanelFromDoor(win);
   setTimeout(() => handleFieldFocus(field, doc, { scopeUid: scope }), 100);
 }
 
@@ -652,7 +652,7 @@ export function handleIconEdit(data, doc, win = window) {
     }
 
     if (attempts === 2) {
-      setLpCollapsed(win, false);
+      openLpPanelFromDoor(win);
       handleFieldFocus(data.field, doc, { animate: false, scopeUid: data.scope });
     }
 
@@ -674,7 +674,7 @@ export function handleLinkEdit(data, doc, win) {
     return;
   }
 
-  setLpCollapsed(win, false);
+  openLpPanelFromDoor(win);
   selectFromPreview(win, { scope: editSession.scope, field: editSession.linkPath });
 }
 
