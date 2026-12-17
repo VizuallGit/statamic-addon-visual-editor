@@ -30,6 +30,30 @@ test('the + under a block opens Statamic Search Sets, and the chosen block appea
   await expect(blocks).toHaveCount(before + 1);
 });
 
+test("'Add after this one' in a row's menu adds a row to a list inside a section, after that row", async ({ page }) => {
+  const { cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  await listen(cpFrame);
+
+  // The hero's buttons: a list (a replicator) inside a block inside the section.
+  // Its replicator is not in the form behind the selection panel, so the menu
+  // sends the list's sets along, as the "+" does (it sent none, and nothing came).
+  const button = preview.locator('[data-sid-field="text"][data-sid-inline-edit]', { hasText: 'Kontakt mig' }).first();
+  const list = preview.locator('[data-sid-insert]').filter({ has: button }).last();
+  const labels = list.locator('[data-sid-field="text"][data-sid-inline-edit]');
+  const before = await labels.allInnerTexts();
+
+  await button.click();
+  await preview.locator('button[title="More actions"]').filter({ visible: true }).first().click();
+  await preview.getByText('Add after this one', { exact: true }).click();
+
+  await expect.poll(() => messages(cpFrame)).toContain('add-block-native');
+  await expect(labels).toHaveCount(before.length + 1);
+  // After the row it was asked on: that row stays first, the rest moved one down.
+  const after = await labels.allInnerTexts();
+  expect(after[0]).toBe(before[0]);
+  expect(after.slice(2)).toEqual(before.slice(1));
+});
+
 test('Move down swaps a section with the next one', async ({ page }) => {
   const { cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
   const sections = preview.locator('[data-sid-section-orderable]');

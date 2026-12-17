@@ -21,7 +21,7 @@ import {
 import { dataGet, deepestFieldPath, findPathByUid, unwrapRef } from './lib/values.js';
 import { activeContainers } from './lib/publish-containers.js';
 import { openLpPanelFromDoor } from './lp-panel.js';
-import { selectFromPreview } from './selection-panel.js';
+import { selectFromPreview, selectedFieldElement } from './selection-panel.js';
 import { rowLocation, sortableItemForUid } from './section-library.js';
 import { flushPendingSectionRefresh } from './global-section.js';
 import { MSG, SOURCE } from './lib/protocol.js';
@@ -476,6 +476,17 @@ export function handleEditEnd(data, win = window) {
   flushPendingSectionRefresh(win);
 }
 
+/** A field in Statamic's own form, its sets opened so that it is mounted. */
+function formFieldElement(field, doc, scope) {
+  const setEl = scope ? findSetByUid(scope, doc) : null;
+
+  if (setEl) {
+    [...collectAncestorSets(setEl), setEl].forEach(expandSet);
+  }
+
+  return findFieldElement(field, doc, scope);
+}
+
 /**
  * Link/colour/list/quote from the preview toolbar: open the editor panel,
  * select the same character range in the real CP Bard editor, and click its
@@ -505,16 +516,16 @@ export function handleBardCommand(data, doc, win) {
   // Link: open Bard's own Stack (same as the sidebar). Colour still moves
   // its palette over the preview.
 
+  // Since v1.1.553 a section's fields stand in the selection panel; the form
+  // behind it holds no section rows. The panel draws the row and its field,
+  // and the real Bard editor is found there. A row the panel does not take
+  // (false) is still looked up in the form.
+  const inPanel = selectFromPreview(win, { scope, field });
+
   let attempts = 0;
 
   const run = () => {
-    const setEl = scope ? findSetByUid(scope, doc) : null;
-
-    if (setEl) {
-      [...collectAncestorSets(setEl), setEl].forEach(expandSet);
-    }
-
-    const fieldEl = findFieldElement(field, doc, scope);
+    const fieldEl = inPanel ? selectedFieldElement(scope) : formFieldElement(field, doc, scope);
     // The field id sits on the content wrapper; the toolbar lives on the
     // enclosing .bard-fieldtype. Search from there for both toolbar and editor.
     const bardEl = fieldEl?.closest('.bard-fieldtype') || fieldEl?.querySelector('.bard-fieldtype') || fieldEl;

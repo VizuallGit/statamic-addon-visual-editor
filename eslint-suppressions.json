@@ -56,9 +56,6 @@
   "resources/js/bridge/inserters.js": {
     "no-unused-vars": {
       "count": 1
-    },
-    "no-useless-assignment": {
-      "count": 1
     }
   },
   "resources/js/bridge/messages.js": {
@@ -550,11 +547,6 @@
   },
   "tests/browser/section-switch.mjs": {
     "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/browser/selection-panel-race.mjs": {
-    "no-regex-spaces": {
       "count": 1
     }
   },

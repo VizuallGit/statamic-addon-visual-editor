@@ -7,7 +7,7 @@ import { SECTION_ORDERABLE_ATTR, SID_ATTR, TOOLBAR_ATTR, t } from '../bridge.js'
 import { INSERT_ATTR } from './outline-nav.js';
 import { ORDERABLE_ATTR, isHorizontalFlow } from './grid.js';
 import { orderablePeers } from './drag.js';
-import { sidTemplatePayload } from './inserters.js';
+import { insertPayload, sidTemplatePayload } from './inserters.js';
 import {
   ICONS,
   applyBlockFormat,
@@ -211,7 +211,7 @@ function rowContextFor(win, el) {
       // A flat rect on the edge the new block lands at, so the picker opens
       // where it is going rather than over the middle of the block it came from.
       anchorRect: { left: r.left, right: r.left, top: edge, bottom: edge, width: 0, height: 0 },
-      ...sidTemplatePayload(row.parentElement),
+      ...insertPayload(row.parentElement),
     });
   };
 

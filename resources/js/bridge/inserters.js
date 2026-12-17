@@ -56,6 +56,28 @@ export function sidTemplatePayload(el) {
 }
 
 /**
+ * The sets an insertable container offers, as its tag wrote them on it. The CP
+ * needs them with every ask for Statamic's set picker: the section's own
+ * replicator is not in the form behind the selection panel to be asked.
+ */
+function insertSetsOf(container) {
+  try {
+    return JSON.parse(container?.getAttribute('data-sid-insert-sets') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * What a row's menu sends with "Add before/after this one": the list's
+ * template payload and, as the "+" between rows sends them, its sets. Without
+ * the sets the CP has nothing to offer for a list inside a section.
+ */
+export function insertPayload(container) {
+  return { sets: insertSetsOf(container), ...sidTemplatePayload(container) };
+}
+
+/**
  * Is this global section the one being edited?
  *
  * A morph can strip the focus attribute, so the id we are focused on counts too
@@ -120,13 +142,7 @@ export function setupInserters(win) {
       return;
     }
 
-    let sets = [];
-
-    try {
-      sets = JSON.parse(container.getAttribute('data-sid-insert-sets') || '[]');
-    } catch {
-      sets = [];
-    }
+    const sets = insertSetsOf(container);
 
     if (!sets.length) {
       return;

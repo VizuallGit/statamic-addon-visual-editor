@@ -9,7 +9,11 @@
  * v1.1.553; Fable's tab H report, section 8). Since 17 December 2026 also
  * from a Live Preview that was opened with the left panel closed: the door
  * opens the panel and it stays open (the layout loop used to close it again
- * at once, so the door looked dead; found on mobildyrlaegen-thy).
+ * at once, so the door looked dead; found on mobildyrlaegen-thy), and the
+ * Link tool of a text in edit: it finds the real Bard editor in the selection
+ * panel and opens its link stack (it had looked in the form behind the panel
+ * too, and the panel's field ids carry the publish container's name on a
+ * current Statamic).
  *
  * The link test gives the hero's first button a URL in the bench's copy of
  * the page, so it only runs with SVE_SITE_DIR set, and puts the file back.
@@ -17,7 +21,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { SITE_DIR, listen, messages, openLivePreview, publicSectionCount, resetLayout } from './support.mjs';
+import { OVERLAY, SITE_DIR, listen, messages, openLivePreview, publicSectionCount, resetLayout } from './support.mjs';
 
 const PAGE = join(SITE_DIR, 'content/collections/pages/test-ny.md');
 // The button's label line in the page file, at whatever depth this bench's hero nests its links.
@@ -100,14 +104,22 @@ test('a button whose row has a URL offers "Skift link" while its text is edited,
 test('"Skift link" opens the panel, and it stays open, when Live Preview started with the panel closed', async ({
   page,
 }) => {
-  test.skip(!process.env.SVE_SITE_DIR, 'writes the page and the layout: run it on the bench (SVE_SITE_DIR)');
+  test.skip(!process.env.SVE_SITE_DIR, 'writes the page: run it on the bench (SVE_SITE_DIR)');
   giveHeroButtonUrl();
-  // The user left the panel closed: this Live Preview opens without it.
-  resetLayout({ 'sve-lp-panel-mode': 'hide', 'sve-lp-collapsed': '1' });
+  // The user closes the panel with its icon, leaves Live Preview and comes back:
+  // this Live Preview opens without the panel. (Not written into the user's
+  // file: the page of the test before saves its own layout as it closes.)
+  const sections = await publicSectionCount();
+  const first = await openLivePreview(page, sections);
+  const editor = first.cp.locator('.live-preview-editor');
+  await first.cp.locator('#__sve-toolbar button[data-tab="settings"]').click();
+  await expect(editor).not.toBeInViewport();
+  await first.cp.getByRole('button', { name: 'Close Live Preview' }).click();
+  await first.cp.getByText('Back to admin', { exact: true }).click();
+  await expect(page.locator(OVERLAY)).toHaveCount(0);
 
-  const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  const { cpFrame, preview } = await openLivePreview(page, sections, { navigate: false });
   await listen(cpFrame);
-  const editor = cp.locator('.live-preview-editor');
   await expect(editor).not.toBeInViewport();
 
   const label = preview.locator('[data-sid-field="text"][data-sid-inline-edit]', { hasText: 'Kontakt mig' }).first();
@@ -132,4 +144,46 @@ test('"Skift link" opens the panel, and it stays open, when Live Preview started
   // On screen, not parked at -10000px: the panel, and in it the button's URL.
   await expect(editor).toBeInViewport();
   await expect.poll(() => onScreenInput(cpFrame, '/e2e-link')).toBe(true);
+
+  // Back to the layout every test starts from, saved, before this page closes:
+  // it sends its layout once more as it goes, after the next test's reset, and
+  // "panel hidden" would open the tests after this one without their panel.
+  const layout = () =>
+    cpFrame.evaluate(() => {
+      const stored = (key) => Object.entries(localStorage).find(([name]) => name.endsWith(key))?.[1];
+
+      return `${stored('sve-lp-panel-mode')} ${stored('sve-lp-collapsed')}`;
+    });
+  const savedShown = page.waitForRequest((r) => {
+    const prefs = r.url().includes('/!/sve/chrome-prefs') && r.method() === 'POST' ? r.postDataJSON()?.prefs : null;
+
+    return prefs?.['sve-lp-panel-mode'] === 'show' && prefs?.['sve-lp-collapsed'] === '0';
+  });
+  // The icon leaves the row first, then hides, then shows.
+  const icon = first.cp.locator('#__sve-toolbar button[data-tab="settings"]');
+  for (let clicks = 0; clicks < 4 && (await layout()) !== 'show 0'; clicks++) await icon.click();
+  expect(await layout()).toBe('show 0');
+  await savedShown;
+});
+
+test("the Link tool on a text in edit opens Bard's own link stack for the text marked", async ({ page }) => {
+  const { cp, cpFrame, preview } = await openLivePreview(page, await publicSectionCount());
+  await listen(cpFrame);
+  // A running text (a headline is Bard too, and has no link).
+  const text = preview.locator('[data-sid-field="richtext"][data-sid-fieldtype="bard"][data-sid-inline-edit]').first();
+
+  // The first double-click opens the text for editing, the second marks a word in it.
+  await text.dblclick();
+  const link = preview.locator('#__sve-edit-toolbar button[title="Link"]');
+  await expect(link).toBeVisible();
+  await text.dblclick();
+  await link.click();
+
+  await expect.poll(() => messages(cpFrame)).toContain('bard-command');
+  // Statamic's stack with the URL of the link, on screen. Closed again with Escape, nothing saved.
+  const url = cp.locator('.stack-content input[placeholder*="http" i]');
+  await expect(url).toBeVisible();
+  await expect(url).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(url).toBeHidden();
 });

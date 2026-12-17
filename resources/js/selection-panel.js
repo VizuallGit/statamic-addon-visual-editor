@@ -509,6 +509,29 @@ function paint(win, selection, previous) {
  * asset field whose container is still loading, or not an asset field — and
  * nothing more happens; the field is open, as for any other click.
  */
+/**
+ * The selected field as the panel draws it (its `.form-group`), or null while
+ * it is not drawn. With `uid`, only when that row is the one selected: a door
+ * from the preview (inline-edit.js) asks for the field of its own row and must
+ * not be handed another row's.
+ */
+export function selectedFieldElement(uid = null) {
+  const selection = currentSelection();
+  const row = resolvedSelection.value;
+
+  if (!host || !selection?.field || !row || (uid && selection.uid !== uid)) {
+    return null;
+  }
+
+  // Statamic ids a field `field_<path>`, and since 6.4x with the publish
+  // container's name in front: `field_base_<path>`. Sites run both.
+  const path = `${row.path}.${selection.field}`.replaceAll('.', '_');
+  const ids = [`field_${path}`, `field_${row.ctxName || 'base'}_${path}`];
+  const marks = ids.map((id) => `[for="${id}"], #${CSS.escape(id)}`).join(', ');
+
+  return host.querySelector(marks)?.closest('.form-group') || null;
+}
+
 function revealField(win) {
   const selection = currentSelection();
   const row = resolvedSelection.value;
@@ -518,8 +541,7 @@ function revealField(win) {
   }
 
   nextTick(() => {
-    const id = `field_${`${row.path}.${selection.field}`.replaceAll('.', '_')}`;
-    const el = host.querySelector(`[for="${id}"], #${CSS.escape(id)}`)?.closest('.form-group') || null;
+    const el = selectedFieldElement();
 
     host.querySelectorAll(`[${ACTIVE_ATTR}]`).forEach((node) => node.removeAttribute(ACTIVE_ATTR));
 
