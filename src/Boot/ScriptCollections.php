@@ -40,7 +40,7 @@ final class ScriptCollections
         $site = Site::selected()?->handle() ?? Site::default()->handle();
 
         return Collection::all()
-            ->filter(fn ($collection) => $user->can('edit', $collection))
+            ->filter(fn ($collection) => self::canEditEntries($user, $collection))
             // The editor's own stores are not somewhere you navigate to. They hold
             // fragments — a section, a stack of sections — and neither can ever be
             // previewed as a page, so they would only ever sit in this list greyed
@@ -77,7 +77,7 @@ final class ScriptCollections
         $site = Site::selected()?->handle() ?? Site::default()->handle();
 
         return Collection::all()
-            ->filter(fn ($collection) => $user->can('edit', $collection))
+            ->filter(fn ($collection) => self::canEditEntries($user, $collection))
             ->mapWithKeys(fn ($collection) => [$collection->handle() => self::previewable($collection, $site)])
             ->all();
     }
@@ -200,11 +200,10 @@ final class ScriptCollections
         $site = Site::selected()?->handle() ?? Site::default()->handle();
 
         return GlobalSet::all()
-            ->filter(fn ($set) => $user->can('edit', $set))
-            ->map(function ($set) use ($site) {
+            ->map(function ($set) use ($site, $user) {
                 $variables = $set->in($site) ?? $set->in(Site::default()->handle());
 
-                return $variables ? [
+                return $variables && self::canEditGlobals($user, $set, $variables) ? [
                     'handle' => $set->handle(),
                     'title' => $set->title(),
                     'url' => $variables->editUrl(),
@@ -216,6 +215,40 @@ final class ScriptCollections
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * May this user edit the entries of a collection?
+     *
+     * Not `can('edit', $collection)`: in Statamic that is the collection's own
+     * settings (route, blueprints …) and only a super user or "configure
+     * collections" passes — so an editor with every entry permission got an
+     * empty picker, and the Pages icon in Live Preview did nothing.
+     */
+    public static function canEditEntries($user, $collection): bool
+    {
+        return $user->isSuper() || $user->hasPermission("edit {$collection->handle()} entries");
+    }
+
+    /**
+     * May this user edit a global set's values?
+     *
+     * Asked of the variables, not the set: `can('edit', $set)` is the set's
+     * configuration ("configure globals"), which an editor never has. The
+     * variables' policy is the one behind "edit {handle} globals".
+     */
+    public static function canEditGlobals($user, $set, $variables = null): bool
+    {
+        if ($user->isSuper()) {
+            return true;
+        }
+
+        $variables ??= $set->in(Site::selected()?->handle() ?? Site::default()->handle())
+            ?? $set->in(Site::default()->handle());
+
+        return $variables
+            ? $user->can('edit', $variables)
+            : $user->hasPermission("edit {$set->handle()} globals");
     }
 
     private static function fieldCount($set): ?int

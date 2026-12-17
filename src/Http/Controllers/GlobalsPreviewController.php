@@ -4,6 +4,7 @@ namespace MarioHamann\StatamicVisualEditor\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use MarioHamann\StatamicVisualEditor\Boot\ScriptCollections;
 use Statamic\Facades\GlobalSet;
 use Statamic\Facades\User;
 
@@ -32,7 +33,7 @@ class GlobalsPreviewController
         $set = GlobalSet::findByHandle($handle);
 
         abort_unless($set, 404);
-        abort_unless($user->can('edit', $set), 403);
+        abort_unless(ScriptCollections::canEditGlobals($user, $set), 403);
 
         $key = static::cacheKey($request);
         $overrides = Cache::get($key, []);

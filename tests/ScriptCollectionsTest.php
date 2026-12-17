@@ -7,6 +7,7 @@ use MarioHamann\StatamicVisualEditor\CollectionTemplateEntry;
 use MarioHamann\StatamicVisualEditor\Features;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Facades\GlobalSet;
 use Statamic\Facades\Role;
 use Statamic\Facades\Site;
 use Statamic\Facades\User;
@@ -177,6 +178,59 @@ class ScriptCollectionsTest extends TestCase
 
         $this->assertNotNull($preview);
         $this->assertSame($home->id(), $preview['id']);
+    }
+
+    /**
+     * An editor with entry and globals permissions — but not "configure
+     * collections" / "configure globals" — gets the Pages picker and the
+     * Globals menu in Live Preview. 17/12-2026: both were empty for every
+     * non-super user, because `can('edit', $collection)` asks about the
+     * collection's settings, not its entries.
+     */
+    public function test_an_editor_who_is_not_super_gets_the_pages_picker_and_the_global_sets(): void
+    {
+        $this->collection('sve_sc_pages', '{parent_uri}/{slug}');
+        $this->collection('sve_sc_hidden', '{slug}');
+
+        $set = GlobalSet::make('sve_sc_settings')->title('Settings');
+        $set->save();
+        $set->makeLocalization(Site::default()->handle())->save();
+
+        $other = GlobalSet::make('sve_sc_other')->title('Other');
+        $other->save();
+        $other->makeLocalization(Site::default()->handle())->save();
+
+        $role = Role::make('sve_sc_editor')->title('Editor')->addPermission([
+            'access cp',
+            'view sve_sc_pages entries', 'edit sve_sc_pages entries',
+            'view sve_sc_hidden entries',
+            'edit sve_sc_settings globals',
+        ]);
+        $role->save();
+
+        $user = User::make()->email('script-collections@example.com')->assignRole($role);
+        $user->save();
+        $this->actingAs($user);
+
+        try {
+            $collections = collect(ScriptCollections::pickerCollections())->pluck('handle')->all();
+            $map = ScriptCollections::previewableMap();
+            $sets = collect(ScriptCollections::globalSets())->pluck('handle')->all();
+            $editsSettings = ScriptCollections::canEditGlobals($user, $set);
+            $editsOther = ScriptCollections::canEditGlobals($user, $other);
+        } finally {
+            $role->delete();
+            $set->delete();
+            $other->delete();
+        }
+
+        $this->assertContains('sve_sc_pages', $collections);
+        $this->assertNotContains('sve_sc_hidden', $collections);
+        $this->assertArrayHasKey('sve_sc_pages', $map);
+        $this->assertArrayNotHasKey('sve_sc_hidden', $map);
+        $this->assertSame(['sve_sc_settings'], $sets);
+        $this->assertTrue($editsSettings);
+        $this->assertFalse($editsOther);
     }
 
     public function test_there_is_no_home_preview_when_the_toggle_is_off(): void

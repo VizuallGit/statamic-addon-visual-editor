@@ -3,6 +3,7 @@
 namespace MarioHamann\StatamicVisualEditor\Http\Controllers;
 
 use Illuminate\Http\Request;
+use MarioHamann\StatamicVisualEditor\Boot\ScriptCollections;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
@@ -29,7 +30,7 @@ class CollectionEntriesController
         $handle = Collection::findByHandle($collection);
 
         abort_unless($handle, 404);
-        abort_unless($user->can('edit', $handle), 403);
+        abort_unless(ScriptCollections::canEditEntries($user, $handle), 403);
 
         $site = Site::selected()?->handle() ?? Site::default()->handle();
 
