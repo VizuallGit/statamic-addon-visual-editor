@@ -28,7 +28,8 @@ function fakeWin() {
       return Promise.resolve();
     },
     document: { querySelector: () => null },
-    Statamic: { $config: { get: () => null } },
+    // Signed in: chrome-prefs posts only when there is a user to store on.
+    Statamic: { $config: { get: (key) => (key === 'sveUserId' ? '1' : null) } },
     posts,
   };
 }

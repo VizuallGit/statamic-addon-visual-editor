@@ -218,6 +218,13 @@ export function flushChromeSave(win) {
     saveTimer = null;
   }
 
+  /* No one signed in (the login page, a password reset): there is no user to
+   * store the blob on, and the server answers 403, which save-errors.js would
+   * show as a failed save. The layout stays in localStorage as before. */
+  if (!userId(win)) {
+    return;
+  }
+
   let prefs;
 
   try {
