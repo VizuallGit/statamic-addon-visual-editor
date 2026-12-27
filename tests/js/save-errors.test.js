@@ -57,11 +57,11 @@ function words(node) {
     .trim();
 }
 
-function cpWindow() {
+function cpWindow(pathname = '/cp/collections') {
   const doc = stubDoc();
   const win = {
     document: doc,
-    location: { origin: 'https://site.test' },
+    location: { origin: 'https://site.test', pathname },
     navigator: { clipboard: { writeText() {} } },
     XMLHttpRequest: function () {},
     fetch: null,
@@ -158,4 +158,26 @@ test('a rejection with no field at all still says so, rather than showing an emp
   await new Promise((r) => setTimeout(r, 0));
 
   assert.match(words(doc.body.children.at(-1)), /fortalte ikke hvilket felt/);
+});
+
+test('the login page shows no box: a 403 before anyone is signed in is not a failed save', async () => {
+  const { win, doc, serve } = cpWindow('/cp/auth/login');
+
+  serve(403, { message: 'This action is unauthorized.' });
+  await win.fetch('/!/sve/chrome-prefs', { method: 'POST' });
+  serve(422, REJECTED);
+  await win.fetch('/cp/something', { method: 'POST' });
+  await new Promise((r) => setTimeout(r, 0));
+
+  assert.equal(doc.body.children.length, 0);
+});
+
+test('the background layout save never shows a box, even signed in', async () => {
+  const { win, doc, serve } = cpWindow();
+
+  serve(403, { message: 'This action is unauthorized.' });
+  await win.fetch('/!/sve/chrome-prefs', { method: 'POST' });
+  await new Promise((r) => setTimeout(r, 0));
+
+  assert.equal(doc.body.children.length, 0);
 });

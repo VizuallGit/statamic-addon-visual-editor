@@ -313,8 +313,31 @@
     }
   }
 
+  /* The login and password screens: no one is signed in, so nothing there is
+   * a save a person pressed, and a box would only say the editor is broken
+   * before anyone has opened it. */
+  function onAuthPage() {
+    const path = (window.location && window.location.pathname) || '';
+
+    return path.indexOf('/cp/auth/') === 0 || path === '/cp/auth';
+  }
+
+  /* Saves the editor makes by itself, in the background — the per-user layout
+   * (chrome-prefs.js). Nobody pressed Save, and there is no field to fix. */
+  function background(url) {
+    try {
+      return new URL(url, window.location.origin).pathname === '/!/sve/chrome-prefs';
+    } catch (e) {
+      return false;
+    }
+  }
+
   function handle(url, status, method, text) {
     if (status < 400 || status === 401 || status === 419 || !isSave(method) || !ours(url)) {
+      return;
+    }
+
+    if (onAuthPage() || background(url)) {
       return;
     }
 
