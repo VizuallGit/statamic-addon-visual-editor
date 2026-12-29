@@ -8,6 +8,7 @@ use MarioHamann\StatamicVisualEditor\Features;
 use MarioHamann\StatamicVisualEditor\SiteBuild;
 use MarioHamann\StatamicVisualEditor\SiteClasses;
 use MarioHamann\StatamicVisualEditor\SiteCss;
+use MarioHamann\StatamicVisualEditor\SiteCss\FirmTheme;
 use MarioHamann\StatamicVisualEditor\SiteCss\Root;
 
 /**
@@ -68,6 +69,12 @@ class SiteCssController
 
         abort_unless($file, 404);
 
+        // The Theme panel on a company with its own theme file: site.css with the company's values in place.
+        if (($firm = $this->firm($request, $file['path'])) !== '') {
+            $file['css'] = FirmTheme::read($file['css'], $firm);
+            $file['firm'] = $firm;
+        }
+
         return response()->json($file);
     }
 
@@ -79,6 +86,15 @@ class SiteCssController
         $css = $request->input('css');
 
         abort_unless(is_string($css), 422);
+
+        // The Theme panel on a company with its own theme file: what differs goes into that file.
+        if (($firm = $this->firm($request, (string) SiteCss::normalize($path))) !== '') {
+            $current = SiteCss::read($path);
+            abort_if($current === null, 404);
+            $parts = FirmTheme::split($current['css'], $css);
+            FirmTheme::writeOwn($firm, $parts['own']);
+            $css = $parts['base'];
+        }
 
         $file = SiteCss::write($path, $css);
 
@@ -142,6 +158,20 @@ class SiteCssController
         abort_unless(SiteCss::delete((string) $request->input('path', '')), 422);
 
         return response()->json(SiteCss::listing());
+    }
+
+    /**
+     * The company whose own theme file the Theme panel edits: only for
+     * site.css, only when the panel sends the entry it edits (`entry`), and
+     * only on a multisite with several companies. '' otherwise.
+     */
+    protected function firm(Request $request, string $path): string
+    {
+        if ($path !== Root::entry() || Root::kind() !== 'css') {
+            return '';
+        }
+
+        return FirmTheme::firm((string) ($request->input('entry') ?: $request->query('entry') ?: ''));
     }
 
     /**
