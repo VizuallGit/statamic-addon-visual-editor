@@ -113,6 +113,17 @@ export function currentEntryId(win) {
   return match ? match[1] : null;
 }
 
+/**
+ * `&entry=<id>` for a request about the entry being edited, or '' off an entry.
+ * The Theme panel sends it so a multisite with several companies can show and
+ * save the company's own theme (FirmTheme on the server).
+ */
+export function entryQuery(win) {
+  const id = currentEntryId(win);
+
+  return id ? `&entry=${encodeURIComponent(id)}` : '';
+}
+
 /** The collection handle in the CP URL, or null. */
 export function currentCollection(win) {
   const match = win.location.pathname.match(/\/collections\/([^/]+)\//);

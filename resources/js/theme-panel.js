@@ -14,6 +14,7 @@ import { mountSurface } from './cp/mount.js';
 import { openCpOverlay } from './cp/open-overlay.js';
 import { t } from './lib/i18n.js';
 import { csrfToken } from './lib/csrf.js';
+import { entryQuery } from './lib/live-preview.js';
 import { logCaught } from './lib/caught.js';
 import { pageDocuments, previewDocument } from './lib/preview-frame.js';
 import { RIGHT_PANEL_FILL, releaseRightShellIfEmpty, showInRightShell } from './right-dock.js';
@@ -100,7 +101,7 @@ let utilitiesPainted = false;
 let onFrameLoad = null;
 
 async function request(win, url, options = {}) {
-  const res = await win.fetch(`${url}${url.includes('?') ? '&' : '?'}kind=css`, {
+  const res = await win.fetch(`${url}${url.includes('?') ? '&' : '?'}kind=css${entryQuery(win)}`, {
     credentials: 'same-origin',
     headers: {
       'X-Requested-With': 'XMLHttpRequest',
@@ -114,7 +115,6 @@ async function request(win, url, options = {}) {
   if (!res.ok) {
     throw new Error(String(res.status));
   }
-
   return res.json();
 }
 
