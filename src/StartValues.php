@@ -44,10 +44,24 @@ final class StartValues
         });
     }
 
-    /** What a new row's field starts with: its sample content, else its default. */
+    /**
+     * What a new row's field starts with: its sample content, else its default.
+     *
+     * An explicitly empty `default` where a field is reused (`config: { default: [] }`)
+     * says "start empty here" and wins over the sample content the field brings
+     * along — the same answer as the requests above give.
+     */
     public static function of(Field $field): mixed
     {
-        return self::declared($field) ? $field->get(self::KEY) : $field->defaultValue();
+        return self::declared($field) && ! self::startsEmpty($field->config())
+            ? $field->get(self::KEY)
+            : $field->defaultValue();
+    }
+
+    /** @param  array<string, mixed>  $config */
+    private static function startsEmpty(array $config): bool
+    {
+        return array_key_exists('default', $config) && in_array($config['default'], [null, '', []], true);
     }
 
     public static function declared(Field $field): bool
