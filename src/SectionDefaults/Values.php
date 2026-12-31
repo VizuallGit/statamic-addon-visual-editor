@@ -5,6 +5,7 @@ namespace MarioHamann\StatamicVisualEditor\SectionDefaults;
 use MarioHamann\StatamicVisualEditor\Fieldtypes\ResponsiveFieldtype;
 use MarioHamann\StatamicVisualEditor\FromTheStart;
 use MarioHamann\StatamicVisualEditor\ResponsiveFields;
+use MarioHamann\StatamicVisualEditor\StartValues;
 use Statamic\Fields\Field;
 use Statamic\Fields\Fields;
 use Statamic\Support\Str;
@@ -46,7 +47,7 @@ final class Values
     /** One field's default, recursing into the fieldtypes that nest fields. */
     protected static function defaultFor(Field $field, string $path): mixed
     {
-        $default = $field->defaultValue();
+        $default = StartValues::of($field);
         $config = $field->config();
         $type = $field->type();
 

@@ -2,13 +2,15 @@
 
 namespace MarioHamann\StatamicVisualEditor\Modifiers;
 
+use MarioHamann\StatamicVisualEditor\StartValues;
 use Statamic\Facades\Fieldset;
 use Statamic\Fields\Value;
 use Statamic\Modifiers\Modifier;
 use Statamic\Support\Str;
 
 /**
- * True when $value still equals the field's configured default.
+ * True when $value still equals the field's configured default, or the sample
+ * content a new row starts with ({@see StartValues}).
  *
  * Usage: {{ if headline | is_default('blocks.headline') }}
  * Optional 2nd param = field handle (defaults to the fieldset's last segment).
@@ -41,7 +43,10 @@ class IsDefault extends Modifier
 
         $type = $field->type();
 
-        return $this->normalize($value, $type) === $this->normalize($field->defaultValue(), $type);
+        $text = $this->normalize($value, $type);
+
+        return $text === $this->normalize($field->defaultValue(), $type)
+            || $text === $this->normalize(StartValues::of($field), $type);
     }
 
     private function normalize(mixed $value, string $type): string

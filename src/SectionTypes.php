@@ -208,7 +208,7 @@ class SectionTypes
 
         foreach ($setFields->all() as $handle => $f) {
             try {
-                $value = $f->defaultValue();
+                $value = StartValues::of($f);
 
                 if ($f->type() === 'replicator' && is_array($value)) {
                     $value = FromTheStart::expand($value, $f->get(FromTheStart::KEY));
