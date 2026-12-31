@@ -67,6 +67,17 @@ class ReplicatorSettings
                 'instructions' => __('sve::messages.field_from_the_start_sets_instructions'),
                 'type' => 'default_sets',
                 'full_width_setting' => true,
+                'unless' => [StartValues::KEY => 'not empty'],
+            ],
+            // Samme indstilling for et felt, hvis start står som eksempel-
+            // indhold: kun en ny række får det, så feltet kan tømmes. Et felt
+            // har det ene eller det andet, og kun det viste kan rettes.
+            StartValues::KEY => [
+                'display' => __('sve::messages.field_from_the_start'),
+                'instructions' => __('sve::messages.field_from_the_start_sets_instructions'),
+                'type' => 'default_sets',
+                'full_width_setting' => true,
+                'if' => [StartValues::KEY => 'not empty'],
             ],
         ]);
 
@@ -78,6 +89,14 @@ class ReplicatorSettings
                 'instructions' => __('sve::messages.field_from_the_start_bard_instructions'),
                 'type' => 'bard_default',
                 'full_width_setting' => true,
+                'unless' => [StartValues::KEY => 'not empty'],
+            ],
+            StartValues::KEY => [
+                'display' => __('sve::messages.field_from_the_start'),
+                'instructions' => __('sve::messages.field_from_the_start_bard_instructions'),
+                'type' => 'bard_default',
+                'full_width_setting' => true,
+                'if' => [StartValues::KEY => 'not empty'],
             ],
         ]);
     }

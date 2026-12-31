@@ -68,6 +68,27 @@ Lives in this repo: `resources/js/sibling-sync.js`, `src/SiblingSync.php`, tests
 
 ---
 
+## A second bench (since 17 December 2026)
+
+Vizuall builds and releases from a second machine too (Peder's Mac), so this
+repo no longer depends on one checkout. What differs there:
+
+- The bench is `~/Sites/vizuall-skabelon` on `http://localhost:8765`, a clone of
+  the kit (`statamic-template`), not of the demo site. Its page "Test ny" is a
+  copy of the kit's front page. Seven e2e tests written for the demo's content
+  are red there before and after any change (build-dock canvas click, dock x2,
+  the "+" under a block, html-tree, hover, image click); compare before/after.
+- `@statamic/cms` in `package.json` points two folders up. On that bench
+  `node_modules/@statamic/cms` is linked to the bench's own
+  `vendor/statamic/cms/resources/dist-package` after `npm ci`, and dist is built
+  against Statamic 6.44.3. A build of unchanged main gives the committed chunks
+  again except `addon` and `lp-cluster`, which only gain newer export names.
+- No pre-push hook runs there. The gate is run by hand (isolate, `quality.mjs
+  all`, `npm test`, phpunit) and the change goes in as a pull request, squashed
+  into main; `auto-tag.yml` tags every push to main, so a test-only or
+  docs-only change waits for the next real one.
+- Released that way: v1.1.825 to v1.1.828 (pull requests #17 to #20).
+
 ## Quality gate (since 12 November 2026)
 
 - `git push` to main runs `scripts/hooks/pre-push`: the rollback guard, then
