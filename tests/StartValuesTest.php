@@ -125,6 +125,17 @@ class StartValuesTest extends TestCase
         $this->assertSame([['type' => 'links']], StartValues::of($fields->all()['content']));
     }
 
+    public function test_an_empty_default_where_the_field_is_used_starts_it_empty(): void
+    {
+        $items = [['handle' => 'content', 'field' => 'start_blocks.blocks', 'config' => ['default' => []]]];
+
+        $this->assertSame([], StartValues::of((new Fields($items))->all()['content']));
+
+        StartValues::useAsDefaults();
+
+        $this->assertSame([], (new Fields($items))->all()['content']->defaultValue());
+    }
+
     public function test_the_picture_of_a_section_shows_the_sample_content(): void
     {
         $values = Values::resolve([['import' => 'start_section']], 'hero');
